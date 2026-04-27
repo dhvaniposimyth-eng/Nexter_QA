@@ -16,8 +16,8 @@ while [[ "$#" -gt 0 ]]; do
     --competitors) COMPETITORS="$2"; shift ;;
     --config)
       if [ -f "qa.config.json" ]; then
-        MY_PLUGIN=$(python3 -c "import json; d=json.load(open('qa.config.json')); print(d['plugin']['path'])")
-        COMPETITORS=$(python3 -c "import json; d=json.load(open('qa.config.json')); print(','.join(d['competitors']))" 2>/dev/null || echo "")
+        MY_PLUGIN=$(node -e "try{const d=require('./qa.config.json');process.stdout.write(d.plugin.path||'')}catch(e){}" 2>/dev/null || echo "")
+        COMPETITORS=$(node -e "try{const d=require('./qa.config.json');process.stdout.write((d.competitors||[]).map(s=>typeof s==='string'?s:(s.slug||s.name||'')).join(','))}catch(e){}" 2>/dev/null || echo "")
       fi
       ;;
   esac
@@ -26,8 +26,8 @@ done
 
 # Load from qa.config.json if not specified
 if [ -z "$MY_PLUGIN" ] && [ -f "qa.config.json" ]; then
-  MY_PLUGIN=$(python3 -c "import json; d=json.load(open('qa.config.json')); print(d['plugin']['path'])" 2>/dev/null || echo "")
-  COMPETITORS=$(python3 -c "import json; d=json.load(open('qa.config.json')); print(','.join(d['competitors']))" 2>/dev/null || echo "")
+  MY_PLUGIN=$(node -e "try{const d=require('./qa.config.json');process.stdout.write(d.plugin.path||'')}catch(e){}" 2>/dev/null || echo "")
+  COMPETITORS=$(node -e "try{const d=require('./qa.config.json');process.stdout.write((d.competitors||[]).map(s=>typeof s==='string'?s:(s.slug||s.name||'')).join(','))}catch(e){}" 2>/dev/null || echo "")
 fi
 
 [ -z "$COMPETITORS" ] && {
@@ -66,13 +66,13 @@ analyze_plugin() {
   local API_URL="https://api.wordpress.org/plugins/info/1.0/${SLUG}.json"
   local INFO=$(curl -sf "$API_URL" 2>/dev/null || echo "{}")
 
-  local VERSION=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
-  local ACTIVE=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('active_installs','?'))" 2>/dev/null || echo "?")
-  local RATING=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('rating','?'))" 2>/dev/null || echo "?")
-  local LAST_UPDATED=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('last_updated','?'))" 2>/dev/null || echo "?")
-  local REQUIRES_WP=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('requires','?'))" 2>/dev/null || echo "?")
-  local REQUIRES_PHP=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('requires_php','?'))" 2>/dev/null || echo "?")
-  local DOWNLOAD_URL=$(echo "$INFO" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('download_link',''))" 2>/dev/null || echo "")
+  local VERSION=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).version||'?'))}catch(e){process.stdout.write('?')}})" 2>/dev/null || echo "?")
+  local ACTIVE=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).active_installs||'?'))}catch(e){process.stdout.write('?')}})" 2>/dev/null || echo "?")
+  local RATING=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).rating||'?'))}catch(e){process.stdout.write('?')}})" 2>/dev/null || echo "?")
+  local LAST_UPDATED=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).last_updated||'?'))}catch(e){process.stdout.write('?')}})" 2>/dev/null || echo "?")
+  local REQUIRES_WP=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).requires||'?'))}catch(e){process.stdout.write('?')}})" 2>/dev/null || echo "?")
+  local REQUIRES_PHP=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).requires_php||'?'))}catch(e){process.stdout.write('?')}})" 2>/dev/null || echo "?")
+  local DOWNLOAD_URL=$(echo "$INFO" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{process.stdout.write(String(JSON.parse(d).download_link||''))}catch(e){process.stdout.write('')}})" 2>/dev/null || echo "")
 
   echo "  Version: $VERSION | Active installs: $ACTIVE | Rating: $RATING"
   echo "  Last updated: $LAST_UPDATED | Requires WP: $REQUIRES_WP | PHP: $REQUIRES_PHP"

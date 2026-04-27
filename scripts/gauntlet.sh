@@ -35,7 +35,7 @@ while [[ "$#" -gt 0 ]]; do
 done
 
 if [ -z "$PLUGIN_PATH" ] && [ -f "qa.config.json" ]; then
-  PLUGIN_PATH=$(python3 -c "import json; print(json.load(open('qa.config.json'))['plugin']['path'])" 2>/dev/null || echo "")
+  PLUGIN_PATH=$(node -e "try{const c=require('./qa.config.json');process.stdout.write(c.plugin.path||'')}catch(e){}" 2>/dev/null || echo "")
 fi
 [ -z "$PLUGIN_PATH" ] && { echo "Usage: $0 --plugin /path/to/plugin  (or run from dir with qa.config.json)"; exit 1; }
 [ ! -d "$PLUGIN_PATH" ] && { echo "Plugin path not found: $PLUGIN_PATH"; exit 1; }
@@ -99,12 +99,12 @@ PHP_ERRORS=$(find "$PLUGIN_PATH" -name "*.php" \
 if [ -z "$PHP_ERRORS" ]; then
   ok "PHP lint — no syntax errors"
   log "- ✓ No PHP syntax errors"
-  ((PASS++))
+  ((PASS+=1))
 else
   fail "PHP lint — ERRORS FOUND:"
   echo "$PHP_ERRORS"
   log "- ✗ PHP syntax errors:\n\`\`\`\n$PHP_ERRORS\n\`\`\`"
-  ((FAIL++))
+  ((FAIL+=1))
 fi
 
 # ── STEP 1a: RELEASE GATE (plugin header, readme.txt, version parity, license) ──
@@ -115,111 +115,111 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "release" ]; then
 
   # Plugin header
   if bash scripts/check-plugin-header.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ Plugin header"; ((PASS++))
+    log "- ✓ Plugin header"; ((PASS+=1))
   else
-    log "- ✗ Plugin header"; ((FAIL++))
+    log "- ✗ Plugin header"; ((FAIL+=1))
   fi
 
   # readme.txt
   if [ -f "$PLUGIN_PATH/readme.txt" ]; then
     if bash scripts/check-readme-txt.sh "$PLUGIN_PATH" 2>&1; then
-      log "- ✓ readme.txt"; ((PASS++))
+      log "- ✓ readme.txt"; ((PASS+=1))
     else
-      log "- ✗ readme.txt"; ((FAIL++))
+      log "- ✗ readme.txt"; ((FAIL+=1))
     fi
   fi
 
   # Version parity
   if bash scripts/check-version-parity.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ Version parity"; ((PASS++))
+    log "- ✓ Version parity"; ((PASS+=1))
   else
-    log "- ✗ Version parity"; ((FAIL++))
+    log "- ✗ Version parity"; ((FAIL+=1))
   fi
 
   # License compliance
   if bash scripts/check-license.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ License compliance"; ((PASS++))
+    log "- ✓ License compliance"; ((PASS+=1))
   else
-    log "- ⚠ License compliance"; ((WARN++))
+    log "- ⚠ License compliance"; ((WARN+=1))
   fi
 
   # block.json (only if blocks present)
   if find "$PLUGIN_PATH" -name "block.json" -not -path "*/node_modules/*" 2>/dev/null | grep -q .; then
     if bash scripts/check-block-json.sh "$PLUGIN_PATH" 2>&1; then
-      log "- ✓ block.json"; ((PASS++))
+      log "- ✓ block.json"; ((PASS+=1))
     else
-      log "- ⚠ block.json"; ((WARN++))
+      log "- ⚠ block.json"; ((WARN+=1))
     fi
   fi
 
   # HPOS — only fires if plugin touches WooCommerce
   if bash scripts/check-hpos-declaration.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ HPOS (or not applicable)"; ((PASS++))
+    log "- ✓ HPOS (or not applicable)"; ((PASS+=1))
   else
-    log "- ✗ HPOS declaration missing"; ((FAIL++))
+    log "- ✗ HPOS declaration missing"; ((FAIL+=1))
   fi
 
   # WordPress function compatibility vs declared min WP
   if bash scripts/check-wp-compat.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ WP function compatibility"; ((PASS++))
+    log "- ✓ WP function compatibility"; ((PASS+=1))
   else
-    log "- ✗ WP function compatibility (plugin uses newer WP functions than declared)"; ((FAIL++))
+    log "- ✗ WP function compatibility (plugin uses newer WP functions than declared)"; ((FAIL+=1))
   fi
 
   # PHP compatibility (through PHP 8.5) vs declared min PHP
   if bash scripts/check-php-compat.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ PHP 8.x compatibility"; ((PASS++))
+    log "- ✓ PHP 8.x compatibility"; ((PASS+=1))
   else
-    log "- ✗ PHP compatibility issues"; ((FAIL++))
+    log "- ✗ PHP compatibility issues"; ((FAIL+=1))
   fi
 
   # Modern WP features (Script Modules, Interactivity API, Plugin Dependencies, etc.)
   if bash scripts/check-modern-wp.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ Modern WP features"; ((PASS++))
+    log "- ✓ Modern WP features"; ((PASS+=1))
   else
-    log "- ⚠ Modern WP: warnings"; ((WARN++))
+    log "- ⚠ Modern WP: warnings"; ((WARN+=1))
   fi
 
   # Plugin ownership transfer detection (April 2026 supply-chain defense)
   if bash scripts/check-ownership-transfer.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ Ownership stable"; ((PASS++))
+    log "- ✓ Ownership stable"; ((PASS+=1))
   else
-    log "- ✗ Ownership transfer detected — manual review required"; ((FAIL++))
+    log "- ✗ Ownership transfer detected — manual review required"; ((FAIL+=1))
   fi
 
   # Live CVE correlation (NVD + WPScan public feeds)
   if bash scripts/check-live-cve.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ Live CVE correlation: clean"; ((PASS++))
+    log "- ✓ Live CVE correlation: clean"; ((PASS+=1))
   else
-    log "- ⚠ Live CVE correlation: matching patterns found"; ((WARN++))
+    log "- ⚠ Live CVE correlation: matching patterns found"; ((WARN+=1))
   fi
 
   # WP.org detailed guidelines (18 numbered rules)
   if bash scripts/check-wp-org-guidelines.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ WP.org guidelines"; ((PASS++))
+    log "- ✓ WP.org guidelines"; ((PASS+=1))
   else
-    log "- ✗ WP.org guidelines: submission would be rejected"; ((FAIL++))
+    log "- ✗ WP.org guidelines: submission would be rejected"; ((FAIL+=1))
   fi
 
   # POT file verification (not just generation — checks shipped file)
   if bash scripts/check-pot-file.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ POT file"; ((PASS++))
+    log "- ✓ POT file"; ((PASS+=1))
   else
-    log "- ⚠ POT file missing or out-of-sync"; ((WARN++))
+    log "- ⚠ POT file missing or out-of-sync"; ((WARN+=1))
   fi
 
   # RTL readiness static check (complements rtl-layout.spec.js runtime test)
   if bash scripts/check-rtl-readiness.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ RTL readiness"; ((PASS++))
+    log "- ✓ RTL readiness"; ((PASS+=1))
   else
-    log "- ⚠ RTL readiness: missing rtl.css / is_rtl usage / Domain Path"; ((WARN++))
+    log "- ⚠ RTL readiness: missing rtl.css / is_rtl usage / Domain Path"; ((WARN+=1))
   fi
 
   # Generate design.md (architecture snapshot for release docs)
   if bash scripts/generate-design-md.sh "$PLUGIN_PATH" 2>&1; then
-    log "- ✓ design.md generated at $PLUGIN_PATH/design.md"; ((PASS++))
+    log "- ✓ design.md generated at $PLUGIN_PATH/design.md"; ((PASS+=1))
   else
-    log "- ⚠ design.md generation skipped"; ((WARN++))
+    log "- ⚠ design.md generation skipped"; ((WARN+=1))
   fi
 fi
 
@@ -234,15 +234,15 @@ log "## Step 1b: Zip Hygiene"
 
 if bash scripts/check-zip-hygiene.sh "$PLUGIN_PATH" 2>&1; then
   log "- ✓ Zip hygiene + supply chain: clean"
-  ((PASS++))
+  ((PASS+=1))
 else
   HYGIENE_EXIT=$?
   if [ "$HYGIENE_EXIT" -eq 1 ]; then
     log "- ✗ Zip hygiene: dev files or forbidden functions present"
-    ((FAIL++))
+    ((FAIL+=1))
   else
     log "- ⚠ Zip hygiene: warnings (review above)"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -261,10 +261,10 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "release" ]; then
 
   if [ "$DOCS_EXIT" -eq 0 ]; then
     log "- ✓ Code docs: all checks passed"
-    ((PASS++))
+    ((PASS+=1))
   else
     log "- ⚠ Code docs: documentation gaps found (review before release)"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -286,20 +286,20 @@ if command -v phpcs &>/dev/null; then
   if [ "$ERROR_COUNT" -eq 0 ] && [ "$WARN_COUNT" -lt 10 ]; then
     ok "PHPCS — $ERROR_COUNT errors, $WARN_COUNT warnings"
     log "- ✓ PHPCS: $ERROR_COUNT errors, $WARN_COUNT warnings"
-    ((PASS++))
+    ((PASS+=1))
   elif [ "$ERROR_COUNT" -gt 0 ]; then
     fail "PHPCS — $ERROR_COUNT errors, $WARN_COUNT warnings"
     log "- ✗ PHPCS: $ERROR_COUNT errors, $WARN_COUNT warnings"
-    ((FAIL++))
+    ((FAIL+=1))
   else
     warn "PHPCS — $WARN_COUNT warnings (review needed)"
     log "- ⚠ PHPCS: $WARN_COUNT warnings"
-    ((WARN++))
+    ((WARN+=1))
   fi
 else
   warn "phpcs not installed — skipping. Run: composer global require squizlabs/php_codesniffer"
   log "- ⚠ PHPCS: skipped (not installed)"
-  ((WARN++))
+  ((WARN+=1))
 fi
 
 # ── STEP 2b: WORDPRESS.ORG PLUGIN CHECK (official WP.org review tool) ────────
@@ -327,21 +327,21 @@ if command -v wp &>/dev/null; then
   if echo "$WP_CHECK_OUT" | grep -qi "no errors\|no issues\|0 errors"; then
     ok "Plugin Check — passed (WP.org review compliant)"
     log "- ✓ Plugin Check: passed"
-    ((PASS++))
+    ((PASS+=1))
   elif [ "$WP_CHECK_ERRORS" -gt 0 ]; then
     fail "Plugin Check — $WP_CHECK_ERRORS errors (would fail WP.org review)"
     echo "$WP_CHECK_OUT" | head -20
     log "- ✗ Plugin Check: $WP_CHECK_ERRORS errors, $WP_CHECK_WARNINGS warnings"
-    ((FAIL++))
+    ((FAIL+=1))
   else
     warn "Plugin Check — $WP_CHECK_WARNINGS warnings (review before WP.org submission)"
     log "- ⚠ Plugin Check: $WP_CHECK_WARNINGS warnings"
-    ((WARN++))
+    ((WARN+=1))
   fi
 else
   warn "WP-CLI not found — skipping Plugin Check. Install: brew install wp-cli"
   log "- ⚠ Plugin Check: skipped (wp-cli not found)"
-  ((WARN++))
+  ((WARN+=1))
 fi
 
 # ── STEP 3: PHPSTAN STATIC ANALYSIS ──────────────────────────────────────────
@@ -357,17 +357,17 @@ if command -v phpstan &>/dev/null; then
   if echo "$PHPSTAN_OUT" | grep -q "No errors"; then
     ok "PHPStan — no errors"
     log "- ✓ PHPStan: clean"
-    ((PASS++))
+    ((PASS+=1))
   else
     PHPSTAN_ERRORS=$(echo "$PHPSTAN_OUT" | tail -5)
     warn "PHPStan — issues found (review)"
     log "- ⚠ PHPStan:\n\`\`\`\n$PHPSTAN_ERRORS\n\`\`\`"
-    ((WARN++))
+    ((WARN+=1))
   fi
 else
   warn "phpstan not installed — skipping"
   log "- ⚠ PHPStan: skipped"
-  ((WARN++))
+  ((WARN+=1))
 fi
 
 # ── STEP 4: ASSET WEIGHT ─────────────────────────────────────────────────────
@@ -383,7 +383,7 @@ CSS_KB=$(echo "scale=0; $CSS_SIZE/1024" | bc 2>/dev/null || echo "?")
 
 ok "JS total: ${JS_MB}MB | CSS total: ${CSS_KB}KB"
 log "- JS total: ${JS_MB}MB | CSS total: ${CSS_KB}KB"
-((PASS++))
+((PASS+=1))
 
 # ── STEP 5: i18n / POT FILE CHECK ─────────────────────────────────────────────
 header "Step 5: i18n / POT File"
@@ -393,7 +393,7 @@ if command -v wp &>/dev/null; then
   POT_OUT=$(cd "$PLUGIN_PATH" && wp i18n make-pot . /tmp/orbit-check.pot --skip-audit 2>&1 || true)
   UNWRAPPED=$(grep -rE "echo\s+['\"]" "$PLUGIN_PATH" --include="*.php" \
     --exclude-dir=vendor --exclude-dir=node_modules 2>/dev/null \
-    | grep -vE "(__\(|_e\(|esc_html__|esc_attr__|_x\(|_n\()" | wc -l | tr -d ' ')
+    | grep -vE "(__\(|_e\(|esc_html__|esc_attr__|_x\(|_n\()" | wc -l | tr -d ' ' || echo "0")
 
   if [ -f "/tmp/orbit-check.pot" ]; then
     STRINGS=$(grep -c '^msgid "' /tmp/orbit-check.pot || echo "0")
@@ -402,20 +402,20 @@ if command -v wp &>/dev/null; then
     if [ "$UNWRAPPED" -gt 0 ]; then
       warn "$UNWRAPPED possibly untranslated echo strings — review"
       log "- ⚠ $UNWRAPPED possibly untranslated strings"
-      ((WARN++))
+      ((WARN+=1))
     else
-      ((PASS++))
+      ((PASS+=1))
     fi
     rm -f /tmp/orbit-check.pot
   else
     warn "POT generation failed — check plugin header + text domain"
     log "- ⚠ POT generation failed"
-    ((WARN++))
+    ((WARN+=1))
   fi
 else
   warn "wp-cli not installed — skipping i18n check"
   log "- ⚠ i18n: skipped (wp-cli missing)"
-  ((WARN++))
+  ((WARN+=1))
 fi
 
 # ── STEP 6: PLAYWRIGHT FUNCTIONAL + VISUAL TESTS ─────────────────────────────
@@ -446,11 +446,11 @@ if command -v npx &>/dev/null && [ -f "$PW_CONFIG" ]; then
   if [ "$FAILED" -eq 0 ]; then
     ok "Playwright — $PASSED tests passed"
     log "- ✓ Playwright: $PASSED passed, 0 failed"
-    ((PASS++))
+    ((PASS+=1))
   else
     fail "Playwright — $FAILED failed, $PASSED passed"
     log "- ✗ Playwright: $FAILED failed, $PASSED passed"
-    ((FAIL++))
+    ((FAIL+=1))
   fi
   log "- HTML report: $HTML_REPORT"
   echo -e "  ${CYAN}HTML report:${NC} $(pwd)/$HTML_REPORT"
@@ -467,9 +467,9 @@ if command -v npx &>/dev/null && [ -f "$PW_CONFIG" ]; then
       echo ""
       echo -e "  ${CYAN}Running PM/GDPR/asset-leak flow specs...${NC}"
 
-      ADMIN_SLUG=$(python3 -c "import json; print(json.load(open('qa.config.json')).get('plugin',{}).get('admin_slug',''))" 2>/dev/null || echo "$PLUGIN_SLUG")
-      HAS_FORMS=$(python3 -c "import json; print(str(json.load(open('qa.config.json')).get('plugin',{}).get('has_email_forms',False)).lower())" 2>/dev/null || echo "false")
-      ACTIVE_PAGES=$(python3 -c "import json; print(','.join(json.load(open('qa.config.json')).get('plugin',{}).get('frontend_active_pages',[])))" 2>/dev/null || echo "")
+      ADMIN_SLUG=$(node -e "try{const c=require('./qa.config.json');process.stdout.write((c.plugin||{}).admin_slug||'')}catch(e){}" 2>/dev/null || echo "$PLUGIN_SLUG")
+      HAS_FORMS=$(node -e "try{const c=require('./qa.config.json');process.stdout.write(String((c.plugin||{}).has_email_forms||false).toLowerCase())}catch(e){}" 2>/dev/null || echo "false")
+      ACTIVE_PAGES=$(node -e "try{const c=require('./qa.config.json');process.stdout.write(((c.plugin||{}).frontend_active_pages||[]).join(','))}catch(e){}" 2>/dev/null || echo "")
 
       PLUGIN_SLUG="$PLUGIN_SLUG" \
       PLUGIN_ADMIN_SLUG="$ADMIN_SLUG" \
@@ -515,17 +515,17 @@ if command -v npx &>/dev/null && [ -f "$PW_CONFIG" ]; then
       ok "PM report generated: $UAT_HTML"
       log "- ✓ PM report: $UAT_HTML"
       echo -e "  ${CYAN}Open report:${NC} open $(pwd)/$UAT_HTML"
-      ((PASS++))
+      ((PASS+=1))
     } || {
       warn "PM report generation failed — run: python3 scripts/generate-uat-report.py"
       log "- ⚠ PM report: generation failed"
-      ((WARN++))
+      ((WARN+=1))
     }
   fi
 else
   warn "Playwright not configured — skipping. Run: npm install && npx playwright install"
   log "- ⚠ Playwright: skipped (not configured)"
-  ((WARN++))
+  ((WARN+=1))
 fi
 
 # ── STEP 6c: PHP DEPRECATION NOTICE SCAN (runtime — PHPStan can't catch these) ─
@@ -537,7 +537,7 @@ log "## Step 6c: Deprecation Scan"
 
 # Find wp-content debug.log (works with wp-env and standard installs)
 DEBUG_LOG_PATHS=(
-  "$(wp eval 'echo WP_CONTENT_DIR;' 2>/dev/null)/debug.log"
+  "$(wp eval 'echo WP_CONTENT_DIR;' 2>/dev/null || true)/debug.log"
   ".wp-env/*/WordPress/wp-content/debug.log"
   "/tmp/wordpress/wp-content/debug.log"
 )
@@ -564,18 +564,18 @@ if [ -n "$DEBUG_LOG" ] && [ -f "$DEBUG_LOG" ]; then
     ok "No PHP deprecation notices from $PLUGIN_SLUG (debug.log)"
     [ "$ALL_DEPRECATED" -gt 0 ] && warn "  Note: $ALL_DEPRECATED total deprecations in log (from WP core or other plugins)"
     log "- ✓ Deprecation scan: 0 from plugin, $ALL_DEPRECATED total"
-    ((PASS++))
+    ((PASS+=1))
   else
     fail "$DEPRECATED PHP Deprecated notices from $PLUGIN_SLUG — PHP 8.x incompatibility risk"
-    grep -i "PHP Deprecated" "$DEBUG_LOG" | grep -i "$PLUGIN_SLUG" | head -5
+    grep -i "PHP Deprecated" "$DEBUG_LOG" | grep -i "$PLUGIN_SLUG" | head -5 || true
     log "- ✗ Deprecation: $DEPRECATED notices from plugin"
-    ((FAIL++))
+    ((FAIL+=1))
   fi
 else
   warn "debug.log not found — enable WP_DEBUG + WP_DEBUG_LOG for deprecation scan"
   warn "  Add to wp-env .wp-env.json: { \"config\": { \"WP_DEBUG\": true, \"WP_DEBUG_LOG\": true } }"
   log "- ⚠ Deprecation scan: skipped (debug.log not found)"
-  ((WARN++))
+  ((WARN+=1))
 fi
 
 # ── STEP 7: LIGHTHOUSE PERFORMANCE ───────────────────────────────────────────
@@ -594,21 +594,16 @@ if [ "$MODE" = "full" ]; then
       --quiet 2>&1 || true)
 
     if [ -f "reports/lighthouse/lh-$TIMESTAMP.json" ]; then
-      SCORE=$(python3 -c "
-import json
-with open('reports/lighthouse/lh-$TIMESTAMP.json') as f:
-    d = json.load(f)
-print(int(d['categories']['performance']['score']*100))
-" 2>/dev/null || echo "?")
+      SCORE=$(node -e "try{const d=require('./reports/lighthouse/lh-${TIMESTAMP}.json');process.stdout.write(String(Math.round(d.categories.performance.score*100)))}catch(e){process.stdout.write('?')}" 2>/dev/null || echo "?")
 
       if [ "$SCORE" != "?" ] && [ "$SCORE" -ge 80 ]; then
         ok "Lighthouse performance: $SCORE/100"
         log "- ✓ Lighthouse: $SCORE/100"
-        ((PASS++))
+        ((PASS+=1))
       elif [ "$SCORE" != "?" ]; then
         warn "Lighthouse performance: $SCORE/100 (target: 80+)"
         log "- ⚠ Lighthouse: $SCORE/100"
-        ((WARN++))
+        ((WARN+=1))
       fi
 
       # ── Attribution: map slow resources back to plugin files ─────────────────
@@ -628,7 +623,7 @@ print(int(d['categories']['performance']['score']*100))
   else
     warn "Lighthouse not installed — skipping. Install: npm install -g lighthouse"
     log "- ⚠ Lighthouse: skipped (install with: npm install -g lighthouse)"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -659,25 +654,25 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ]; then
       if [ "$PEAK_INT" -lt 32 ]; then
         ok "Peak memory: ${PEAK_MEM}MB (excellent — under 32MB threshold)"
         log "- ✓ Memory: ${PEAK_MEM}MB peak (limit: $MEM_LIMIT)"
-        ((PASS++))
+        ((PASS+=1))
       elif [ "$PEAK_INT" -lt 64 ]; then
         warn "Peak memory: ${PEAK_MEM}MB (watch — approaches 64MB shared hosting limit)"
         log "- ⚠ Memory: ${PEAK_MEM}MB peak (limit: $MEM_LIMIT)"
-        ((WARN++))
+        ((WARN+=1))
       else
         fail "Peak memory: ${PEAK_MEM}MB (HIGH — will crash on 64MB shared hosting)"
         log "- ✗ Memory: ${PEAK_MEM}MB peak — exceeds shared hosting limit"
-        ((FAIL++))
+        ((FAIL+=1))
       fi
     else
       warn "Memory profiling failed — is wp-env running?"
       log "- ⚠ Memory: skipped (wp-cli eval failed)"
-      ((WARN++))
+      ((WARN+=1))
     fi
   else
     warn "WP-CLI not found — skipping memory profiling"
     log "- ⚠ Memory: skipped (wp-cli not found)"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -697,16 +692,16 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ]; then
       ok "WP-Cron events registered: $CRON_COUNT"
       # Check for overdue events (stuck/never-firing crons)
       OVERDUE=$(wp cron event list --format=json 2>/dev/null | \
-        python3 -c "import json,sys,time; d=json.load(sys.stdin); print(sum(1 for e in d if e.get('next_run_relative','').startswith('-')))" \
+        node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const arr=JSON.parse(d);process.stdout.write(String(arr.filter(e=>(e.next_run_relative||'').startsWith('-')).length))}catch(e){process.stdout.write('0')}})" \
         2>/dev/null || echo "0")
       if [ "$OVERDUE" -gt 0 ]; then
         warn "  $OVERDUE overdue cron events (scheduled in the past, never fired)"
         warn "  Check: is DISABLE_WP_CRON=true without a server-side cron replacement?"
         log "- ⚠ Cron: $CRON_COUNT events, $OVERDUE overdue"
-        ((WARN++))
+        ((WARN+=1))
       else
         log "- ✓ Cron: $CRON_COUNT events, 0 overdue"
-        ((PASS++))
+        ((PASS+=1))
       fi
       # Show first 5 events for manual verification
       echo -e "  ${CYAN}Cron events (verify your plugin's scheduled hooks are present):${NC}"
@@ -714,12 +709,12 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ]; then
     else
       warn "Could not read WP-Cron events — is wp-env running?"
       log "- ⚠ Cron: skipped"
-      ((WARN++))
+      ((WARN+=1))
     fi
   else
     warn "WP-CLI not found — skipping cron verification"
     log "- ⚠ Cron: skipped (wp-cli not found)"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -736,13 +731,13 @@ if [ "$MODE" = "full" ]; then
 
   if [ "$GDPR_EXIT" -eq 0 ]; then
     log "- ✓ GDPR: all checks passed"
-    ((PASS++))
+    ((PASS+=1))
   elif [ "$GDPR_EXIT" -eq 1 ]; then
     log "- ✗ GDPR: required Privacy API hooks missing — WP.org will reject"
-    ((FAIL++))
+    ((FAIL+=1))
   else
     log "- ⚠ GDPR: warnings found — review before release"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -758,13 +753,13 @@ if [ "$MODE" = "full" ]; then
 
   if [ "$DB_EXIT" -eq 0 ]; then
     log "- ✓ DB schema: all checks passed"
-    ((PASS++))
+    ((PASS+=1))
   elif [ "$DB_EXIT" -eq 1 ]; then
     log "- ✗ DB schema: critical issue (CREATE TABLE without dbDelta)"
-    ((FAIL++))
+    ((FAIL+=1))
   else
     log "- ⚠ DB schema: warnings found — review schema decisions"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -777,10 +772,10 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ]; then
   PLUGIN_SLUG=$(basename "$PLUGIN_PATH")
   if bash scripts/check-login-assets.sh "$PLUGIN_SLUG" "${WP_TEST_URL:-http://localhost:8881}" 2>&1; then
     log "- ✓ Login assets: no leakage"
-    ((PASS++))
+    ((PASS+=1))
   else
     log "- ⚠ Login assets: plugin leaking on wp-login.php"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -792,10 +787,10 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ]; then
   log "## Step 8f: Translation"
   if bash scripts/check-translation.sh "$PLUGIN_PATH" 2>&1; then
     log "- ✓ Translation: passes under pseudo-locale load"
-    ((PASS++))
+    ((PASS+=1))
   else
     log "- ⚠ Translation: PHP errors under translation"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
@@ -806,7 +801,7 @@ fi
 #   - Existing Gutenberg block content doesn't break after update
 if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; then
   PLUGIN_SLUG=$(basename "$PLUGIN_PATH")
-  PLUGIN_PREFIX=$(python3 -c "import json; print(json.load(open('qa.config.json')).get('plugin',{}).get('prefix',''))" 2>/dev/null || echo "${PLUGIN_SLUG//-/_}")
+  PLUGIN_PREFIX=$(node -e "try{const c=require('./qa.config.json');process.stdout.write((c.plugin||{}).prefix||'')}catch(e){}" 2>/dev/null || echo "${PLUGIN_SLUG//-/_}")
 
   header "Step 8g: Lifecycle Tests (uninstall / update / blocks)"
   log "## Step 8g: Lifecycle"
@@ -821,26 +816,26 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
   if [ "$LC_FAILED" -eq 0 ] && [ "$LC_PASSED" -gt 0 ]; then
     ok "Lifecycle tests: $LC_PASSED passed"
     log "- ✓ Lifecycle: $LC_PASSED passed"
-    ((PASS++))
+    ((PASS+=1))
   elif [ "$LC_FAILED" -gt 0 ]; then
     fail "Lifecycle tests: $LC_FAILED failed"
     log "- ✗ Lifecycle: $LC_FAILED failed"
-    ((FAIL++))
+    ((FAIL+=1))
   else
     warn "Lifecycle tests: skipped (configure PLUGIN_SLUG / PLUGIN_V1_ZIP / BLOCK_POST_ID in qa.config.json)"
     log "- ⚠ Lifecycle: tests skipped (env vars not configured)"
-    ((WARN++))
+    ((WARN+=1))
   fi
 fi
 
 # ── STEP 8h: Keyboard Navigation + Admin Color Schemes (if admin UI) ─────────
 # Catches focus traps and color-scheme incompatibility — both invisible to axe-core.
 if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; then
-  if [ -n "$(python3 -c "import json; c=json.load(open('qa.config.json')); print(c.get('plugin',{}).get('admin_slug',''))" 2>/dev/null)" ]; then
+  if [ -n "$(node -e "try{const c=require('./qa.config.json');process.stdout.write((c.plugin||{}).admin_slug||'')}catch(e){}" 2>/dev/null)" ]; then
     header "Step 8h: Keyboard Navigation + Admin Color Schemes"
     log "## Step 8h: A11y Extras"
 
-    ADMIN_SLUG=$(python3 -c "import json; print(json.load(open('qa.config.json'))['plugin'].get('admin_slug',''))" 2>/dev/null)
+    ADMIN_SLUG=$(node -e "try{const c=require('./qa.config.json');process.stdout.write((c.plugin||{}).admin_slug||'')}catch(e){}" 2>/dev/null)
 
     # Keyboard nav
     KB_OUT=$(PLUGIN_ADMIN_SLUG="$ADMIN_SLUG" WP_TEST_URL="${WP_TEST_URL:-http://localhost:8881}" \
@@ -848,10 +843,10 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
     KB_FAIL=$(echo "$KB_OUT" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' | head -1 || echo "0")
     if [ "$KB_FAIL" -eq 0 ]; then
       ok "Keyboard navigation: no focus traps"
-      ((PASS++))
+      ((PASS+=1))
     else
       warn "Keyboard navigation: $KB_FAIL failures (focus trap?)"
-      ((WARN++))
+      ((WARN+=1))
     fi
 
     # Admin color schemes
@@ -862,11 +857,11 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
     if [ "$AC_FAIL" -eq 0 ]; then
       ok "Admin color schemes: $AC_PASS/9 compatible"
       log "- ✓ Admin colors: $AC_PASS schemes pass"
-      ((PASS++))
+      ((PASS+=1))
     else
       warn "Admin color schemes: $AC_FAIL schemes break the UI"
       log "- ⚠ Admin colors: $AC_FAIL schemes fail"
-      ((WARN++))
+      ((WARN+=1))
     fi
 
     # RTL layout
@@ -875,17 +870,17 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
     RTL_FAIL=$(echo "$RTL_OUT" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' | head -1 || echo "0")
     if [ "$RTL_FAIL" -eq 0 ]; then
       ok "RTL layout: compatible"
-      ((PASS++))
+      ((PASS+=1))
     else
       warn "RTL layout: breaks in Arabic/Hebrew"
-      ((WARN++))
+      ((WARN+=1))
     fi
   fi
 fi
 
 # ── STEP 8i: REST API Application Password Auth ───────────────────────────────
 if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; then
-  REST_ENDPOINT=$(python3 -c "import json; print(json.load(open('qa.config.json'))['plugin'].get('rest_admin_endpoint',''))" 2>/dev/null || echo "")
+  REST_ENDPOINT=$(node -e "try{const c=require('./qa.config.json');process.stdout.write((c.plugin||{}).rest_admin_endpoint||'')}catch(e){}" 2>/dev/null || echo "")
   if [ -n "$REST_ENDPOINT" ]; then
     header "Step 8i: REST API — Application Passwords"
     log "## Step 8i: App Passwords"
@@ -895,22 +890,17 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
     AP_FAIL=$(echo "$AP_OUT" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' | head -1 || echo "0")
     if [ "$AP_FAIL" -eq 0 ]; then
       ok "Application Passwords: permission checks hold"
-      ((PASS++))
+      ((PASS+=1))
     else
       fail "Application Passwords: $AP_FAIL failures — IDOR or permission_callback bug"
-      ((FAIL++))
+      ((FAIL+=1))
     fi
   fi
 fi
 
 # ── STEP 9: COMPETITOR COMPARISON + VULNERABILITY INTELLIGENCE ────────────────
 if [ -f "qa.config.json" ]; then
-  COMPETITORS_JSON=$(python3 -c "
-import json
-c = json.load(open('qa.config.json')).get('competitors', [])
-slugs = [s if isinstance(s, str) else s.get('slug', s.get('name','')) for s in c]
-print(','.join(slugs))
-" 2>/dev/null || echo "")
+  COMPETITORS_JSON=$(node -e "try{const c=require('./qa.config.json');const comps=c.competitors||[];const slugs=comps.map(s=>typeof s==='string'?s:(s.slug||s.name||''));process.stdout.write(slugs.join(','))}catch(e){}" 2>/dev/null || echo "")
 
   if [ -n "$COMPETITORS_JSON" ]; then
     header "Step 9: Competitor Comparison + Vulnerability Intelligence"
@@ -920,11 +910,11 @@ print(','.join(slugs))
     bash scripts/competitor-compare.sh 2>/dev/null && {
       ok "Competitor feature comparison — see reports/competitor-*.md"
       log "- ✓ Competitor compare: see reports/competitor-*.md"
-      ((PASS++))
+      ((PASS+=1))
     } || {
       warn "Competitor feature comparison failed — run: bash scripts/competitor-compare.sh"
       log "- ⚠ Competitor compare: failed"
-      ((WARN++))
+      ((WARN+=1))
     }
 
     # 9b: CVE intelligence — what vulnerabilities did competitors have?
@@ -935,11 +925,11 @@ print(','.join(slugs))
     if [ "$VULN_EXIT" -eq 0 ]; then
       ok "Competitor CVE intelligence: no matching risk patterns"
       log "- ✓ Competitor CVE intel: clean"
-      ((PASS++))
+      ((PASS+=1))
     else
       warn "Competitor CVE intelligence: matching patterns found — see reports/competitor-vulns-*.md"
       log "- ⚠ Competitor CVE intel: risk patterns found — review report"
-      ((WARN++))
+      ((WARN+=1))
     fi
   fi
 fi
@@ -949,7 +939,7 @@ if [ "$MODE" = "full" ]; then
   header "Step 10: UI / Frontend Performance"
   log "## Step 10: UI Performance"
 
-  PLUGIN_TYPE=$(python3 -c "import json; print(json.load(open('qa.config.json'))['plugin']['type'])" 2>/dev/null || echo "general")
+  PLUGIN_TYPE=$(node -e "try{const c=require('./qa.config.json');process.stdout.write(c.plugin.type||'general')}catch(e){}" 2>/dev/null || echo "general")
   WP_PERF_URL="${WP_TEST_URL:-http://localhost:8881}"
 
   # Editor performance (Elementor or Gutenberg editor load time)
@@ -960,11 +950,11 @@ if [ "$MODE" = "full" ]; then
         --url "$WP_PERF_URL" 2>/dev/null && {
         ok "Editor performance measured — see $EDITOR_REPORT"
         log "- ✓ Editor perf: $EDITOR_REPORT"
-        ((PASS++))
+        ((PASS+=1))
       } || {
         warn "Editor perf failed — run manually: bash scripts/editor-perf.sh"
         log "- ⚠ Editor perf: failed"
-        ((WARN++))
+        ((WARN+=1))
       }
     fi
   else
@@ -976,11 +966,11 @@ if [ "$MODE" = "full" ]; then
       TTFB_MS=$(echo "$TTFB * 1000" | bc 2>/dev/null | cut -d. -f1 || echo "?")
       ok "Frontend: total ${LOAD_MS}ms | TTFB ${TTFB_MS}ms"
       log "- ✓ Frontend load: ${LOAD_MS}ms | TTFB: ${TTFB_MS}ms"
-      ((PASS++))
+      ((PASS+=1))
     else
       warn "Frontend perf check failed — is wp-env running? Start with: bash scripts/create-test-site.sh"
       log "- ⚠ Frontend perf: could not reach $WP_PERF_URL"
-      ((WARN++))
+      ((WARN+=1))
     fi
   fi
 fi
@@ -1129,7 +1119,7 @@ Output a full markdown report with a severity summary table at the top." \
   if [ "$SKILL_FILES" -gt 0 ]; then
     ok "Skill audits complete — $SKILL_FILES reports written"
     log "- ✓ Skill audits: $SKILL_FILES markdown reports in $SKILL_REPORT_DIR/"
-    ((PASS++))
+    ((PASS+=1))
 
     # ── Generate consolidated HTML report ─────────────────────────────────────
     python3 - <<PYEOF
@@ -1337,16 +1327,16 @@ PYEOF
     fi
 
     # Surface critical findings
-    CRIT=$(grep -rl "Critical\|CRITICAL" "$SKILL_REPORT_DIR/"*.md 2>/dev/null | wc -l | tr -d ' ')
+    CRIT=$(grep -rl "Critical\|CRITICAL" "$SKILL_REPORT_DIR/"*.md 2>/dev/null | wc -l | tr -d ' ' || echo "0")
     if [ "$CRIT" -gt 0 ]; then
       warn "Critical findings found — review $SKILL_REPORT_DIR/security.md before release"
       log "- ⚠ Critical findings in $CRIT skill report(s)"
-      ((WARN++))
+      ((WARN+=1))
     fi
   else
     warn "Skill audits produced no output — run manually: claude '/wordpress-penetration-testing Audit $PLUGIN_PATH'"
     log "- ⚠ Skill audits: no output"
-    ((WARN++))
+    ((WARN+=1))
   fi
 elif [ "$MODE" = "full" ] && [ -n "$PLUGIN_PATH" ]; then
   echo -e "  ${YELLOW}Skill audits: claude CLI not found. Install: npm install -g @anthropic-ai/claude-code${NC}"
@@ -1360,7 +1350,7 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
   header "Step 12: PM UX Audit"
   log "## Step 12: PM UX Audit"
 
-  ADMIN_SLUG=$(python3 -c "import json; print(json.load(open('qa.config.json'))['plugin'].get('admin_slug',''))" 2>/dev/null || echo "")
+  ADMIN_SLUG=$(node -e "try{const c=require('./qa.config.json');process.stdout.write((c.plugin||{}).admin_slug||'')}catch(e){}" 2>/dev/null || echo "")
 
   PM_UX_OUT=$(WP_TEST_URL="${WP_TEST_URL:-http://localhost:8881}" \
     PLUGIN_ADMIN_SLUG="$ADMIN_SLUG" \
@@ -1370,14 +1360,14 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
   PM_UX_REPORT=$(ls reports/pm-ux/pm-ux-report-*.html 2>/dev/null | sort | tail -1 || echo "")
 
   # Read scores from JSON
-  TYPOS=$(python3 -c "import json; d=json.load(open('reports/pm-ux/spell-check-findings.json')); print(len(d.get('findings',[])))" 2>/dev/null || echo "?")
-  GUIDED=$(python3 -c "import json; print(json.load(open('reports/pm-ux/guided-ux-score.json'))['score'])" 2>/dev/null || echo "?")
-  LABELS=$(python3 -c "import json; print(json.load(open('reports/pm-ux/label-audit-findings.json'))['summary']['total'])" 2>/dev/null || echo "?")
+  TYPOS=$(node -e "try{const d=require('./reports/pm-ux/spell-check-findings.json');process.stdout.write(String((d.findings||[]).length))}catch(e){process.stdout.write('?')}" 2>/dev/null || echo "?")
+  GUIDED=$(node -e "try{const d=require('./reports/pm-ux/guided-ux-score.json');process.stdout.write(String(d.score))}catch(e){process.stdout.write('?')}" 2>/dev/null || echo "?")
+  LABELS=$(node -e "try{const d=require('./reports/pm-ux/label-audit-findings.json');process.stdout.write(String((d.summary||{}).total))}catch(e){process.stdout.write('?')}" 2>/dev/null || echo "?")
 
   PM_ISSUES=0
-  [ "$TYPOS" != "?" ] && [ "$TYPOS" -gt 0 ] && { warn "Spell-check: $TYPOS typo(s) in UI text"; log "- ⚠ Spell-check: $TYPOS typos"; ((WARN++)); PM_ISSUES=$((PM_ISSUES+1)); } || ok "Spell-check: clean"
-  [ "$GUIDED" != "?" ] && [ "$GUIDED" -lt 6 ]  && { warn "Guided UX score: $GUIDED/10 — below competitor avg"; log "- ⚠ Guided UX: $GUIDED/10"; ((WARN++)); PM_ISSUES=$((PM_ISSUES+1)); } || ok "Guided UX: $GUIDED/10"
-  [ "$LABELS" != "?" ] && [ "$LABELS" -gt 0 ]  && { warn "Label audit: $LABELS issue(s) vs industry standards"; log "- ⚠ Labels: $LABELS issues"; ((WARN++)); PM_ISSUES=$((PM_ISSUES+1)); } || ok "Labels: industry standard"
+  [ "$TYPOS" != "?" ] && [ "$TYPOS" -gt 0 ] && { warn "Spell-check: $TYPOS typo(s) in UI text"; log "- ⚠ Spell-check: $TYPOS typos"; ((WARN+=1)); PM_ISSUES=$((PM_ISSUES+1)); } || ok "Spell-check: clean"
+  [ "$GUIDED" != "?" ] && [ "$GUIDED" -lt 6 ]  && { warn "Guided UX score: $GUIDED/10 — below competitor avg"; log "- ⚠ Guided UX: $GUIDED/10"; ((WARN+=1)); PM_ISSUES=$((PM_ISSUES+1)); } || ok "Guided UX: $GUIDED/10"
+  [ "$LABELS" != "?" ] && [ "$LABELS" -gt 0 ]  && { warn "Label audit: $LABELS issue(s) vs industry standards"; log "- ⚠ Labels: $LABELS issues"; ((WARN+=1)); PM_ISSUES=$((PM_ISSUES+1)); } || ok "Labels: industry standard"
 
   if [ -n "$PM_UX_REPORT" ]; then
     ok "PM UX report: $PM_UX_REPORT"
@@ -1385,7 +1375,7 @@ if [ "$MODE" = "full" ] && [ "$ENV" = "local" ] && command -v npx &>/dev/null; t
     echo -e "  ${CYAN}Open:${NC} open $(pwd)/$PM_UX_REPORT"
   fi
 
-  [ "$PM_ISSUES" -eq 0 ] && { ok "PM UX Audit — all clear"; log "- ✓ PM UX: all clear"; ((PASS++)); }
+  [ "$PM_ISSUES" -eq 0 ] && { ok "PM UX Audit — all clear"; log "- ✓ PM UX: all clear"; ((PASS+=1)); }
 fi
 
 # ── FINAL REPORT ──────────────────────────────────────────────────────────────
